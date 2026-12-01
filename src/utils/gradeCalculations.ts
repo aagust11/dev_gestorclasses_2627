@@ -1,3 +1,4 @@
+import {qualificationStatusFor} from './qualificationStatus';
 import {recoveryResult,hasRecovery,effectiveActivityStatus} from './recoveryModel';
 import {testResult,DEFAULT_TEST} from './testScoring';
 import { sourceCriterionId } from './activityCriteria';
@@ -249,6 +250,10 @@ export function activitySummary(activities:CurricularActivity[],studentId:string
  return {evaluated,np,done,notDone,exempt};
 }
 export function activityGradeLabel(activity:CurricularActivity,studentId:string,subject:Subject){
+ const label=baseActivityGradeLabel(activity,studentId,subject);
+ return label!=='Pendent'&&label!=='Exempt'&&qualificationStatusFor(activity,studentId)==='provisional'?label+' · Provisional':label;
+}
+function baseActivityGradeLabel(activity:CurricularActivity,studentId:string,subject:Subject){
  const g={...activity.grades?.[studentId],status:effectiveActivityStatus(activity,studentId)};if(g?.status==='exempt')return 'Exempt';if(g?.status==='not_submitted')return 'NP';
  if(activity.assessmentType==='completion')return g?.completion==='done'?'Fet':g?.completion==='not_done'?'No fet':'Pendent';
  const score=getActivityScore(activity,studentId,subject);return score===null?'Pendent':(score*(subject.evaluationType==='numeric'?2.5:1)).toFixed(2)+' · '+scoreToCompetencial(score,getCompSettings(subject).thresholds)+(hasRecovery(activity,studentId)?' · R':'');

@@ -175,7 +175,10 @@ export interface StudentCriterionGrade {
   maxScore?: number;
 }
 
+export type QualificationStatus = 'definitive' | 'provisional';
+
 export interface StudentActivityGrade {
+  qualificationStatus?: QualificationStatus;
   evaluatedAt?: string;
   completion?: 'done' | 'not_done';
   aspectGrades?: Record<string,StudentCriterionGrade>;
@@ -191,6 +194,7 @@ export interface StudentActivityGrade {
 }
 
 export interface CurricularActivity {
+  qualificationStatus?: QualificationStatus;
   recoverySettings?: RecoverySettings;
   recoveries?: Record<string, ActivityRecovery>;
   gradingComment?: string;
