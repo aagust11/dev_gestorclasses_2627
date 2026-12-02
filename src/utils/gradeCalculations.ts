@@ -237,6 +237,7 @@ export function getAspectScore(act:CurricularActivity,studentId:string,id:string
  return valid(grade?.rawScore)&&aspect.maxScore>0?clamp(grade.rawScore/aspect.maxScore*4):null;
 }
 export function activityIsEvaluated(act:CurricularActivity,studentId:string,subject:Subject):boolean {
+ if(qualificationStatusFor(act,studentId)==='provisional')return false;
  const grade={...act.grades?.[studentId],status:effectiveActivityStatus(act,studentId)};
  if(grade?.status==='exempt')return false;
  if(grade?.status==='not_submitted')return true;
@@ -271,7 +272,7 @@ function computeCompetencial(subject: Subject, activities: CurricularActivity[],
     for (const cr of criteria) {
       const manual=old?.criteria?.[cr.id];
       if (manual?.isManual && valid(manual.score)) { ca[cr.id]={...asGrade(manual.score),isManual:true}; continue; }
-      const entries=(occurrences.get(cr.id)||[]).map(({activity,id,weight})=>({score:getCriterionScore(activity,st.id,id,subject),weight}));
+      const entries=(occurrences.get(cr.id)||[]).filter(({activity})=>qualificationStatusFor(activity,st.id)==='definitive').map(({activity,id,weight})=>({score:getCriterionScore(activity,st.id,id,subject),weight}));
       const score=weightedStatistic(entries,mode);
       if (score !== null) ca[cr.id]=asGrade(score);
     }
@@ -306,7 +307,7 @@ function computeNumeric(subject: Subject, activities: CurricularActivity[], exis
     for (const item of subject.numericItems || []) {
       const manual=old?.items?.[item.id];
       if (manual?.isManual && valid(manual.score)) { items[item.id]={...manual}; continue; }
-      const score=weightedStatistic(activities.filter(a=>a.numericItemId===item.id).map(a=>{const s=getActivityScore(a,st.id,subject);return {score:s === null ? null : s*2.5,weight:a.weight ?? 1};}),mode);
+      const score=weightedStatistic(activities.filter(a=>a.numericItemId===item.id&&qualificationStatusFor(a,st.id)==='definitive').map(a=>{const s=getActivityScore(a,st.id,subject);return {score:s === null ? null : s*2.5,weight:a.weight ?? 1};}),mode);
       if (score !== null) items[item.id]={score};
     }
     const score=weightedStatistic((subject.numericItems || []).filter(i=>items[i.id]).map(i=>({score:items[i.id].score,weight:i.weight})),mode);

@@ -56,3 +56,44 @@ test('provisional marking appears in shared result labels, Excel and accessible 
  assert.match(activityGradeLabel({...a,grades:{u:{status:'not_submitted'}}},'u',subject),/^NP · Provisional$/);
  assert.equal(activityGradeLabel({...a,grades:{u:{status:'exempt'}}},'u',subject),'Exempt');
 });
+
+test('provisional grades are excluded from all aggregate methods and re-enter immediately when definitive',async()=>{
+ const {periodGrades}=await import('../src/utils/gradeSelectors');
+ const {calculateSubjectMode}=await import('../src/utils/gradeCalculations');
+ const s={...subject,evaluationType:'numeric' as const,numericItems:[{id:'item',code:'EX',name:'Exercici',weight:100}]};
+ const ce=[{id:'ce',subjectId:'s',key:'CE1',description:''}],ca=[{id:'ca',competencyId:'ce',key:'CA1',description:''}];
+ const a:CurricularActivity={...activity,numericItemId:'item',criteriaIds:['ca'],grades:{u:{score:8,criteriaGrades:{ca:{rawScore:8,maxScore:10}}}}};
+ const p=setActivityQualificationStatus({...a,id:'p',weight:100,grades:{u:{score:0,criteriaGrades:{ca:{rawScore:0,maxScore:10}}}}},'provisional');
+ for(const method of ['mean','median','mode'] as const){
+  const numeric=calculateSubjectMode(s,[a,p],ce,ca,undefined,method).u;
+  assert.equal(numeric.finalGrade.score,8);
+  assert.equal(numeric.criteria.ca.score,3.2);
+  assert.equal(numeric.competencies.ce.score,3.2);
+  assert.equal(calculateSubjectMode(s,[p],ce,ca,undefined,method).u.finalGrade.score,null);
+  assert.equal(calculateSubjectMode({...s,evaluationType:'competencial'},[a,p],ce,ca,undefined,method).u.finalGrade.score,3.2);
+ }
+ const state={...fixture(),subjects:[s],activities:[p],competencies:ce,criteria:ca};
+ assert.equal(periodGrades(state,s,'annual','mean').u.finalGrade.score,null);
+ const changed={...state,activities:[setStudentQualificationStatus(p,'u','definitive')]};
+ assert.equal(periodGrades(changed,s,'annual','mean').u.finalGrade.score,0);
+ const bulk={...state,activities:[setActivityQualificationStatus(p,'definitive')]};
+ assert.equal(periodGrades(bulk,s,'annual','mean').u.finalGrade.score,0);
+ assert.equal(periodGrades({...bulk,activities:[setActivityQualificationStatus(bulk.activities[0],'provisional')]},s,'annual','mean').u.finalGrade.score,null);
+});
+
+test('provisional results do not count as corrected, including NP and completion and manual corrected status',async()=>{
+ const {resolveActivityStatus}=await import('../src/utils/activityStatus');
+ const {activitySummary}=await import('../src/utils/gradeCalculations');
+ for(const patch of [{grades:{u:{score:8}}},{grades:{u:{status:'not_submitted' as const}}},{assessmentType:'completion' as const,grades:{u:{completion:'done' as const}}}]){
+  const a=setActivityQualificationStatus({...activity,...patch,status:'corrected'},'provisional');
+  const state={...fixture(),activities:[a]};
+  assert.equal(resolveActivityStatus(state,a).gradedStudents,0);
+  assert.equal(resolveActivityStatus(state,a).effectiveStatus,'pending_correction');
+  assert.equal(activitySummary([a],'u',subject).evaluated,0);
+  assert.equal(activitySummary([a],'u',subject).np,0);
+  assert.equal(activitySummary([a],'u',subject).done,0);
+  const definitive=setStudentQualificationStatus(a,'u','definitive');
+  assert.equal(resolveActivityStatus({...state,activities:[definitive]},definitive).gradedStudents,1);
+  assert.equal(resolveActivityStatus({...state,activities:[definitive]},definitive).effectiveStatus,'corrected');
+ }
+});
