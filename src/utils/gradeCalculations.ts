@@ -260,7 +260,7 @@ function baseActivityGradeLabel(activity:CurricularActivity,studentId:string,sub
  const score=getActivityScore(activity,studentId,subject);return score===null?'Pendent':(score*(subject.evaluationType==='numeric'?2.5:1)).toFixed(2)+' · '+scoreToCompetencial(score,getCompSettings(subject).thresholds)+(hasRecovery(activity,studentId)?' · R':'');
 }
 
-function computeCompetencial(subject: Subject, activities: CurricularActivity[], competencies: Competency[], criteria: EvalCriterion[], existing: Record<string,TermStudentGrades> | undefined, mode: CalculationMode) {
+function computeCompetencial(subject: Subject, activities: CurricularActivity[], competencies: Competency[], criteria: EvalCriterion[], existing: Record<string,TermStudentGrades> | undefined, mode: CalculationMode, failedCEExceptions:ReadonlySet<string>=new Set()) {
   const result: Record<string,TermStudentGrades>={}, settings=getCompSettings(subject);
   const asGrade=(score: number) => ({score,qual: scoreToCompetencial(score, settings.thresholds)});
   const occurrences=new Map<string,{activity:CurricularActivity;id:string;weight:number}[]>();
@@ -286,7 +286,7 @@ function computeCompetencial(subject: Subject, activities: CurricularActivity[],
     const score=weightedStatistic(Object.values(ce).map(x=>({score:x.score,weight:1})),mode);
     const manual=old?.finalGrade?.isManual && valid(old.finalGrade.score);
     // An explicit final score overrides the automatic failed-competency rule.
-    const autoFailed=!manual && !!settings.maxFailedCompetencies && failed>=settings.maxFailedCompetencies;
+    const autoFailed=!manual && !failedCEExceptions.has(st.id) && !!settings.maxFailedCompetencies && failed>=settings.maxFailedCompetencies;
     const finalScore=manual ? old.finalGrade.score : score;
     result[st.id]={criteria:ca,competencies:ce,finalGrade:{score:finalScore,qual:finalScore === null ? '' : autoFailed ? 'NA' : scoreToCompetencial(finalScore,settings.thresholds),isManual:manual,failedCECount:failed,autoFailed}};
   }
@@ -395,8 +395,8 @@ export function exportActivitiesToExcel(subject: Subject, activities: Curricular
 
 
 // One method only: shared by screen selectors and explicit recalculation actions.
-export function calculateSubjectMode(subject:Subject,activities:CurricularActivity[],competencies:Competency[],criteria:EvalCriterion[],existing:Record<string,TermStudentGrades>|undefined,mode:CalculationMode):Record<string,TermStudentGrades> {
-  const competency=computeCompetencial(subject,activities,competencies,criteria,existing,mode);
+export function calculateSubjectMode(subject:Subject,activities:CurricularActivity[],competencies:Competency[],criteria:EvalCriterion[],existing:Record<string,TermStudentGrades>|undefined,mode:CalculationMode,failedCEExceptions:ReadonlySet<string>=new Set()):Record<string,TermStudentGrades> {
+  const competency=computeCompetencial(subject,activities,competencies,criteria,existing,mode,failedCEExceptions);
   if(subject.evaluationType!=='numeric')return competency;
   const numeric=computeNumeric(subject,activities,existing,mode);
   for(const id of Object.keys(numeric)){numeric[id].criteria=competency[id].criteria;numeric[id].competencies=competency[id].competencies;}

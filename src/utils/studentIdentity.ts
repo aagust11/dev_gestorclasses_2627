@@ -21,6 +21,7 @@ export function remapSubjectStudent(state:AppState,subjectId:string,from:string,
     activities:state.activities?.map(a=>a.subjectId===subjectId?{...a,grades:moveKey(a.grades,from,to)}:a),
     sessionLogs:state.sessionLogs.map(l=>l.subjectId===subjectId?{...l,attendance:moveKey(l.attendance,from,to)}:l),
     termGradesRecords:state.termGradesRecords?.map(r=>r.subjectId===subjectId?{...r,students:moveKey(r.students,from,to)}:r),
+    failedCEExceptions:{...state.failedCEExceptions,[subjectId]:Object.fromEntries(Object.entries(state.failedCEExceptions?.[subjectId]||{}).map(([period,exceptions])=>[period,moveKey(exceptions,from,to)]))},
     periodComments:{...state.periodComments,[subjectId]:Object.fromEntries(Object.entries(state.periodComments?.[subjectId]||{}).map(([period,comments])=>[period,moveKey(comments,from,to)]))},
     plans:state.plans.map(p=>p.subjectId===subjectId?{...p,seats:Object.fromEntries(Object.entries(p.seats).map(([seat,id])=>[seat,id===from?to:id]))}:p)};
 }
@@ -54,7 +55,7 @@ export function mergeStudents(state:AppState,from:string,to:string):AppState {
   // Never choose between two populated profiles, grades or comments silently.
   const a=next.studentProfiles?.[from],b=next.studentProfiles?.[to];
   if(a&&b&&JSON.stringify(a)!==JSON.stringify(b)&&Object.values(a).some(Boolean)&&Object.values(b).some(Boolean))throw Error('Les dues fitxes tenen informació personal. Revisa i unifica el contingut abans de fusionar-les.');
-  const subjectIds=new Set([...next.subjects.map(s=>s.id),...(next.activities||[]).map(a=>a.subjectId),...next.sessionLogs.map(l=>l.subjectId),...(next.termGradesRecords||[]).map(r=>r.subjectId),...next.plans.map(p=>p.subjectId),...Object.keys(next.periodComments||{})]);
+  const subjectIds=new Set([...next.subjects.map(s=>s.id),...(next.activities||[]).map(a=>a.subjectId),...next.sessionLogs.map(l=>l.subjectId),...(next.termGradesRecords||[]).map(r=>r.subjectId),...next.plans.map(p=>p.subjectId),...Object.keys(next.periodComments||{}),...Object.keys(next.failedCEExceptions||{})]);
   for(const subjectId of subjectIds){next=remapSubjectStudent(next,subjectId,from,to);}
   next.subjects=next.subjects.map(s=>({...s,students:s.students.map(st=>st.id===from?next.studentRegistry![to]:st).filter((st,i,arr)=>arr.findIndex(x=>x.id===st.id)===i)}));
   next.studentProfiles={...next.studentProfiles,[to]:Object.values(b||{}).some(Boolean)?b:a||b||{}};delete next.studentProfiles[from];

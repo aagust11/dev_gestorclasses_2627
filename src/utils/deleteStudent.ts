@@ -16,6 +16,7 @@ export function deleteStudent(state:AppState,id:string,typedName:string):AppStat
   next.recoveryTasks=next.recoveryTasks?.map(t=>({...t,studentIds:t.studentIds.filter(x=>x!==id)})).filter(t=>t.studentIds.length>0);
   next.periodSnapshots?.forEach(s=>{s.subject.students=s.subject.students.filter(x=>x.id!==id);delete s.comments[id];for(const m of ['mean','median','mode'] as const){delete s.grades[m][id];delete s.automatic[m][id];}s.activities.forEach(a=>{if(a.grades)delete a.grades[id];if(a.recoveries)delete a.recoveries[id];});});
   next.termGradesRecords?.forEach(r=>{delete r.students[id];});
+  Object.values(next.failedCEExceptions||{}).forEach(periods=>Object.values(periods).forEach(exceptions=>{delete exceptions[id];}));
   Object.values(next.periodComments||{}).forEach(periods=>Object.values(periods).forEach(comments=>{delete comments[id];}));
   next.plans.forEach(p=>{p.seats=Object.fromEntries(Object.entries(p.seats).filter(([,studentId])=>studentId!==id));});
   return syncStudentRegistry(next);
