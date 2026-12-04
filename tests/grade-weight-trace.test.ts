@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Subject,CurricularActivity} from '../src/types';
+import {gradeWeightTrace} from '../src/utils/gradeWeightTrace';
+import {calculateSubjectMode} from '../src/utils/gradeCalculations';
+const subject:Subject={id:'s',name:'Classe',color:'#123456',isGeneral:false,parentId:null,students:[{id:'u',name:'U'}]};
+const ce=[{id:'ce',subjectId:'s',key:'CE1',description:''}];
+const ca=[{id:'ca',competencyId:'ce',key:'CA1',description:''}];
+const a:CurricularActivity={id:'a',code:'A',subjectId:'s',title:'Prova',description:'',startDate:'2026-09-01',endDate:'2026-10-01',termId:'t1',status:'auto',weight:2,resources:[],criteriaIds:['x','y'],criteriaReferences:{x:'ca',y:'ca'},criteriaWeights:{x:1,y:3},criteriaMaxScores:{x:4,y:4},grades:{u:{criteriaGrades:{x:{rawScore:1},y:{rawScore:3}}}}};
+test('weight trace counts repeated CA occurrences without duplicating activity count and matches actual mean',()=>{
+ const grades=calculateSubjectMode(subject,[a],ce,ca,undefined,'mean');
+ const trace=gradeWeightTrace(subject,[a],ca,ce,'u',grades.u)[0];
+ assert.equal(trace.activityCount,1);assert.equal(trace.criteria[0].rows.length,2);
+ assert.equal(trace.criteria[0].totalWeight,8);
+ assert.deepEqual(trace.criteria[0].rows.map(r=>r.percent),[25,75]);
+ assert.equal(trace.criteria[0].rows.reduce((n,r)=>n+(r.score||0)*r.percent/100,0),grades.u.criteria.ca.score);
+ assert.equal(trace.criteria[0].cePercent,100);assert.equal(trace.finalPercent,100);
+});
+test('weight trace excludes provisional, exempt, pending and zero weights while definitive NP counts as zero',()=>{
+ const variants:CurricularActivity[]=[a,{...a,id:'p',qualificationStatus:'provisional'},{...a,id:'e',grades:{u:{status:'exempt'}}},{...a,id:'pending',grades:{}},{...a,id:'zero',weight:0},{...a,id:'np',grades:{u:{status:'not_submitted'}}}];
+ const grades=calculateSubjectMode(subject,variants,ce,ca,undefined,'mean');
+ const trace=gradeWeightTrace(subject,variants,ca,ce,'u',grades.u)[0].criteria[0];
+ assert.equal(trace.activityCount,6);assert.equal(trace.contributingActivities,2);assert.equal(trace.totalWeight,16);
+ assert.equal(trace.rows.reduce((s,r)=>s+r.percent,0),100);
+ for(const id of ['p','e','pending','zero'])assert.ok(trace.rows.filter(r=>r.activityId===id).every(r=>!r.included&&r.percent===0));
+ const manual={...grades.u,criteria:{ca:{score:4,qual:'AE',isManual:true}},competencies:{ce:{score:4,qual:'AE',isManual:true}}};
+ const mt=gradeWeightTrace(subject,variants,ca,ce,'u',manual)[0];
+ assert.equal(mt.criteria[0].totalWeight,0);assert.equal(mt.criteria[0].cePercent,0);
+ assert.ok(mt.manual);assert.ok(mt.criteria[0].manual);
+});
