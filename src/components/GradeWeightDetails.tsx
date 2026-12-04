@@ -1,19 +1,21 @@
+import {GradeWeighting} from '../types';
+import {weightingLabels} from '../utils/gradeWeighting';
 import React,{useState} from 'react';
 import {Subject,CurricularActivity,EvalCriterion,Competency,TermStudentGrades,CalculationMode} from '../types';
 import {gradeWeightTrace} from '../utils/gradeWeightTrace';
 const n=(x:number|null|undefined)=>x==null?'—':new Intl.NumberFormat('ca',{maximumFractionDigits:2}).format(x);
-type Props={subject:Subject;activities:CurricularActivity[];criteria:EvalCriterion[];competencies:Competency[];grades:Record<string,TermStudentGrades>;method:CalculationMode;studentId?:string;periodName:string;locked?:boolean};
+type Props={weighting?:GradeWeighting;subject:Subject;activities:CurricularActivity[];criteria:EvalCriterion[];competencies:Competency[];grades:Record<string,TermStudentGrades>;method:CalculationMode;studentId?:string;periodName:string;locked?:boolean};
 export default function GradeWeightDetails(props:Props){
  const [open,setOpen]=useState(false),[selected,setSelected]=useState('');
  const studentId=props.studentId||(props.subject.students.some(s=>s.id===selected)?selected:undefined);
  const grade=studentId?props.grades[studentId]:undefined;
- const trace=open?gradeWeightTrace(props.subject,props.activities,props.criteria,props.competencies,studentId,grade):[];
+ const trace=open?gradeWeightTrace(props.subject,props.activities,props.criteria,props.competencies,studentId,grade,props.weighting):[];
  return <details className="ds-panel" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
   <summary className="cursor-pointer font-semibold">Pesos i origen de la qualificació · CA i CE</summary>
   {open&&<div className="space-y-3 mt-3">
    <p className="text-sm">{props.periodName}{props.locked?' · Dades conservades en tancar l’avaluació':''}. Pes d’una evidència = pes de l’activitat × pes del CA dins de l’activitat. Si un CA apareix més d’una vegada, cada aparició té el seu pes.</p>
    {!props.studentId&&<label className="ds-field">Detall dels pesos<select aria-label="Alumne per consultar els pesos" value={studentId||''} onChange={e=>setSelected(e.target.value)}><option value="">Distribució configurada (sense exclusions individuals)</option>{props.subject.students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
-   <p className="text-sm text-slate-600">{studentId?'Pesos efectius d’aquest alumne: les provisionals, pendents, exemptes i evidències de pes zero queden fora.':'Selecciona un alumne per veure les activitats que realment han computat i les seves exclusions.'} Els CA amb nota tenen el mateix pes dins de la seva CE; les CE amb nota tenen el mateix pes en la nota final competencial. Més activitats en una CE no li donen més pes final.</p>
+   <p className="text-sm text-slate-600">{studentId?'Pesos efectius d’aquest alumne: les provisionals, pendents, exemptes i evidències de pes zero queden fora.':'Selecciona un alumne per veure les activitats que realment han computat i les seves exclusions.'} Distribució: {weightingLabels[props.weighting?.mode||'equal']}. Els percentatges mostren els pesos relatius aplicats a cada nivell.</p>
    {props.subject.evaluationType==='numeric'&&<p className="text-sm text-amber-800">Assignatura numèrica: aquests CA i CE són seguiment competencial. La nota final es construeix amb els ítems numèrics i els seus percentatges.</p>}
    {props.method!=='mean'&&<p className="text-sm text-amber-800">En mediana i moda, els percentatges expressen pesos relatius, no aportacions que es puguin sumar per obtenir la nota.</p>}
    {grade?.finalGrade.isManual&&<p className="text-sm text-amber-800">La nota final és manual: substitueix el resultat de les CE.</p>}

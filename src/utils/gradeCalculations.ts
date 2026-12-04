@@ -1,3 +1,5 @@
+import {GradeWeighting} from '../types';
+import {hierarchyWeights,equalWeighting} from './gradeWeighting';
 import {qualificationStatusFor} from './qualificationStatus';
 import {recoveryResult,hasRecovery,effectiveActivityStatus} from './recoveryModel';
 import {testResult,DEFAULT_TEST} from './testScoring';
@@ -260,7 +262,7 @@ function baseActivityGradeLabel(activity:CurricularActivity,studentId:string,sub
  const score=getActivityScore(activity,studentId,subject);return score===null?'Pendent':(score*(subject.evaluationType==='numeric'?2.5:1)).toFixed(2)+' · '+scoreToCompetencial(score,getCompSettings(subject).thresholds)+(hasRecovery(activity,studentId)?' · R':'');
 }
 
-function computeCompetencial(subject: Subject, activities: CurricularActivity[], competencies: Competency[], criteria: EvalCriterion[], existing: Record<string,TermStudentGrades> | undefined, mode: CalculationMode, failedCEExceptions:ReadonlySet<string>=new Set()) {
+function computeCompetencial(subject: Subject, activities: CurricularActivity[], competencies: Competency[], criteria: EvalCriterion[], existing: Record<string,TermStudentGrades> | undefined, mode: CalculationMode, failedCEExceptions:ReadonlySet<string>=new Set(),weighting:GradeWeighting=equalWeighting) {
   const result: Record<string,TermStudentGrades>={}, settings=getCompSettings(subject);
   const asGrade=(score: number) => ({score,qual: scoreToCompetencial(score, settings.thresholds)});
   const occurrences=new Map<string,{activity:CurricularActivity;id:string;weight:number}[]>();
@@ -268,6 +270,9 @@ function computeCompetencial(subject: Subject, activities: CurricularActivity[],
   const criteriaByCompetency=new Map(competencies.map(c=>[c.id,criteria.filter(cr=>cr.competencyId===c.id)]));
   for (const st of subject.students) {
     const old=existing?.[st.id];
+    const evidence:Record<string,number>={};
+    for(const cr of criteria)evidence[cr.id]=(occurrences.get(cr.id)||[]).filter(({activity,id,weight})=>weight>0&&qualificationStatusFor(activity,st.id)==='definitive'&&getCriterionScore(activity,st.id,id,subject)!==null).reduce((n,x)=>n+x.weight,0);
+    const weights=hierarchyWeights(weighting,criteria,competencies,evidence,new Set(Object.keys(old?.criteria||{}).filter(id=>old?.criteria[id]?.isManual)),new Set(Object.keys(old?.competencies||{}).filter(id=>old?.competencies[id]?.isManual)));
     const ca: TermStudentGrades['criteria']={}, ce: TermStudentGrades['competencies']={};
     for (const cr of criteria) {
       const manual=old?.criteria?.[cr.id];
@@ -279,11 +284,11 @@ function computeCompetencial(subject: Subject, activities: CurricularActivity[],
     for (const comp of competencies) {
       const manual=old?.competencies?.[comp.id];
       if (manual?.isManual && valid(manual.score)) { ce[comp.id]={...asGrade(manual.score),isManual:true}; continue; }
-      const score=weightedStatistic((criteriaByCompetency.get(comp.id)||[]).filter(c=>ca[c.id]).map(c=>({score:ca[c.id].score,weight:1})),mode);
+      const score=weightedStatistic((criteriaByCompetency.get(comp.id)||[]).filter(c=>ca[c.id]).map(c=>({score:ca[c.id].score,weight:weights.ca[c.id]})),mode);
       if (score !== null) ce[comp.id]=asGrade(score);
     }
-    const failed=Object.values(ce).filter(x=>x.score < settings.thresholds.AS).length;
-    const score=weightedStatistic(Object.values(ce).map(x=>({score:x.score,weight:1})),mode);
+    const failed=Object.entries(ce).filter(([id,x])=>weights.ce[id]>0&&x.score < settings.thresholds.AS).length;
+    const score=weightedStatistic(Object.entries(ce).map(([id,x])=>({score:x.score,weight:weights.ce[id]})),mode);
     const manual=old?.finalGrade?.isManual && valid(old.finalGrade.score);
     // An explicit final score overrides the automatic failed-competency rule.
     const autoFailed=!manual && !failedCEExceptions.has(st.id) && !!settings.maxFailedCompetencies && failed>=settings.maxFailedCompetencies;
@@ -395,8 +400,8 @@ export function exportActivitiesToExcel(subject: Subject, activities: Curricular
 
 
 // One method only: shared by screen selectors and explicit recalculation actions.
-export function calculateSubjectMode(subject:Subject,activities:CurricularActivity[],competencies:Competency[],criteria:EvalCriterion[],existing:Record<string,TermStudentGrades>|undefined,mode:CalculationMode,failedCEExceptions:ReadonlySet<string>=new Set()):Record<string,TermStudentGrades> {
-  const competency=computeCompetencial(subject,activities,competencies,criteria,existing,mode,failedCEExceptions);
+export function calculateSubjectMode(subject:Subject,activities:CurricularActivity[],competencies:Competency[],criteria:EvalCriterion[],existing:Record<string,TermStudentGrades>|undefined,mode:CalculationMode,failedCEExceptions:ReadonlySet<string>=new Set(),weighting:GradeWeighting=equalWeighting):Record<string,TermStudentGrades> {
+  const competency=computeCompetencial(subject,activities,competencies,criteria,existing,mode,failedCEExceptions,weighting);
   if(subject.evaluationType!=='numeric')return competency;
   const numeric=computeNumeric(subject,activities,existing,mode);
   for(const id of Object.keys(numeric)){numeric[id].criteria=competency[id].criteria;numeric[id].competencies=competency[id].competencies;}

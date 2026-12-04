@@ -96,7 +96,10 @@ export interface CompetencyEvaluationSettings {
 
 export type SubjectEvaluationType = 'competencial' | 'numeric';
 
+export type GradeWeighting = {mode: 'equal' | 'criteria' | 'weighted' | 'custom'; criteria?: Record<string,number>; competencies?: Record<string,number>};
+
 export interface Subject {
+  periodWeighting?: Record<string,GradeWeighting>;
   recoverySettings?: RecoverySettings;
   id: string;
   name: string;
