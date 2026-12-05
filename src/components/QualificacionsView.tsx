@@ -1,3 +1,5 @@
+import {useEvaluationPeriod} from './useEvaluationPeriod';
+import ChooseEvaluationPeriod from './ChooseEvaluationPeriod';
 import GradeWeightingEditor from './GradeWeightingEditor';
 import {periodWeighting,equalWeighting} from '../utils/gradeWeighting';
 import {downloadActivityStudentsPdf} from '../utils/activityStudentPdf';
@@ -33,7 +35,7 @@ const fmt=(n:unknown)=>typeof n==='number' && Number.isFinite(n)?n.toFixed(2):'â
 export default function QualificacionsView({state,onChangeState}:{state:AppState;onChangeState:(s:AppState,base?:AppState)=>void}) {
   const subjects=state.subjects.filter(s=>!s.isGeneral && !s.isParent);
   const [subjectId,setSubjectId]=useState(subjects[0]?.id||'');
-  const [periodId,setPeriodId]=useState(state.config.terms[0]?.id||'annual');
+  const [periodId,setPeriodId]=useEvaluationPeriod(state,subjectId);
   const [exportingPdf,setExportingPdf]=useState(false);
   const [pdfError,setPdfError]=useState('');
   const [view,setView]=useState<'summary'|'activities'>('summary');
@@ -91,6 +93,7 @@ export default function QualificacionsView({state,onChangeState}:{state:AppState
   const progress=(id:string)=>{const s=activitySummary(activities,id,subject);return <><td className="summary-divider" title="NP / activitats completament avaluades; exclou pendents i exemptes">{s.np} / {s.evaluated}</td><td title="Activitats de seguiment: fet / no fet">{s.done} / {s.notDone}</td></>;};
   const slots=(a:typeof activities[number])=>a.assessmentType==='completion'?[]:[...(a.numericAspects||[]).map(x=>({id:x.id,label:x.label,aspect:true})),...(a.criteriaIds||[]).map(id=>({id,label:a.criteriaCustomLabels?.[id]||criteria.find(c=>c.id===sourceCriterionId(a,id))?.key||id,aspect:false}))];
   const grading=(state.activities||[]).find(a=>a.id===gradingId && a.subjectId===subject.id);
+  if(!periodId)return <ChooseEvaluationPeriod state={state} subjects={subjects} subjectId={subjectId} onSubject={setSubjectId} onPeriod={setPeriodId}/>;
   if(grading) return <ActivityGradePage state={state} activity={grading} subject={subject} onChange={onChangeState} onBack={()=>setGradingId(null)}/>;
   if(edit&&!locked) {
     const st=subject.students.find(s=>s.id===edit.studentId), numericColumn=numeric&&(edit.column.type==='item'||edit.column.type==='final'), max=numericColumn?10:4;

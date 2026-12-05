@@ -1,3 +1,5 @@
+import {useEvaluationPeriod} from './useEvaluationPeriod';
+import ChooseEvaluationPeriod from './ChooseEvaluationPeriod';
 import {effectiveSessionLogs} from '../utils/sessionBlocks';
 import {periodGrades} from '../utils/gradeSelectors';
 import {SortButton,useTableSort} from './TableSort';
@@ -55,7 +57,7 @@ export default function RendimentView({ state }: RendimentViewProps) {
   }, [activeSubject]);
 
   // State to filter calculations by course or specific trimester
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string>('curs');
+  const [selectedPeriodId, setSelectedPeriodId] = useEvaluationPeriod(state,selectedSubId,'curs');
   const [method,setMethod]=useState<CalculationMode>('mean');
   const gradePeriod=selectedPeriodId==='curs'?'annual':selectedPeriodId;
   const grades=activeSubject?periodGrades(state,activeSubject,gradePeriod,method):{};
@@ -255,6 +257,7 @@ export default function RendimentView({ state }: RendimentViewProps) {
     const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8;'})),link=document.createElement('a');link.href=url;link.download=`informe_rendiment_${activeSubject.name.replace(/\s+/g,'_')}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   };
 
+  if(!selectedPeriodId)return <ChooseEvaluationPeriod state={state} subjects={validSubjects} subjectId={selectedSubId} onSubject={setSelectedSubId} onPeriod={setSelectedPeriodId} annualId="curs"/>;
   return (
     <div id="section-rendiment" className="space-y-6">
       
