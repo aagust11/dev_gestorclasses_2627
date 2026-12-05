@@ -1,3 +1,4 @@
+import {inheritSubject} from './subjectInheritance';
 import {periodWeighting} from './gradeWeighting';
 import {failedCEExceptionIds} from './failedCEExceptions';
 import {closedPeriod} from './recoveryModel';
@@ -17,7 +18,7 @@ function context(state:AppState,subject:Subject):Entry {
   const old=cache.get(subject);
   if(old&&refs.every((r,i)=>r===old.refs[i]))return old;
   const activities=(state.activities||[]).filter(a=>a.subjectId===subject.id).map(a=>({qualificationStatus:a.qualificationStatus,recoveries:a.recoveries,assessmentType:a.assessmentType,numericAspects:a.numericAspects,numericTest:a.numericTest,criteriaTests:a.criteriaTests,criteriaGradingType:a.criteriaGradingType,id:a.id,endDate:a.endDate,weight:a.weight,criteriaIds:a.criteriaIds,criteriaReferences:a.criteriaReferences,criteriaWeights:a.criteriaWeights,criteriaMaxScores:a.criteriaMaxScores,numericItemId:a.numericItemId,numericGradingType:a.numericGradingType,grades:Object.fromEntries(Object.entries(a.grades||{}).map(([id,g])=>[id,{qualificationStatus:g.qualificationStatus,aspectGrades:g.aspectGrades,testAnswers:g.testAnswers,completion:g.completion,score:g.score,competencialScore:g.competencialScore,status:g.status,criteriaGrades:g.criteriaGrades}]))}));
-  const fingerprint=JSON.stringify([state.subjects.map(s=>[s.id,s.parentId,s.periodWeighting]),state.failedCEExceptions?.[subject.id],activities,state.criteria,state.competencies,state.config.terms,(state.termGradesRecords||[]).filter(r=>r.subjectId===subject.id)],(key,value)=>key==='metrics'?undefined:value);
+  const fingerprint=JSON.stringify([state.subjects.map(s=>[s.id,s.parentId,s.periodWeighting,s.evaluationType,s.compSettings,s.numericItems]),state.failedCEExceptions?.[subject.id],activities,state.criteria,state.competencies,state.config.terms,(state.termGradesRecords||[]).filter(r=>r.subjectId===subject.id)],(key,value)=>key==='metrics'?undefined:value);
   const entry={refs,fingerprint,results:old?.fingerprint===fingerprint?old.results:new Map<string,Grades>()};
   cache.set(subject,entry);return entry;
 }
@@ -31,7 +32,7 @@ export function periodGrades(state:AppState,subject:Subject,periodId:string,meth
   const competencies=state.competencies.filter(c=>c.subjectId===subject.id||c.subjectId===subject.parentId);
   const criteria=state.criteria.filter(c=>competencies.some(ce=>ce.id===c.competencyId));
   const activities=filterActivitiesForPeriod(state.activities||[],subject.id,periodId,state.config.terms);
-  const result=calculateSubjectMode(subject,activities,competencies,criteria,automatic?undefined:record?.students,method,failedCEExceptionIds(state,subject.id,periodId),periodWeighting(state,subject,periodId));
+  const result=calculateSubjectMode(inheritSubject(state.subjects,subject),activities,competencies,criteria,automatic?undefined:record?.students,method,failedCEExceptionIds(state,subject.id,periodId),periodWeighting(state,subject,periodId));
   calculations++;entry.results.set(key,result);return result;
 }
 

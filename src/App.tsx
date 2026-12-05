@@ -1,3 +1,4 @@
+import {inheritEvaluation} from './utils/subjectInheritance';
 import {floatingView} from './utils/floatingWindow';
 import {BridgeHost,installExtensionBridge,publishExtensionChange} from './extension/extensionBridge';
 import {ImportIssue,ImportValidationError,parseImportJson,readImportFile,assertValidImport,inspectImport} from './utils/importValidation';
@@ -198,7 +199,7 @@ export default function App() {
     if(blocked||busy||!canEdit||!fileReady||failed.current)return false;
     const base=draftBase||current.current;
     if(equal(base,next))return true;
-    next=exemptExistingActivities(base,next);
+    next=inheritEvaluation(exemptExistingActivities(base,next));
     try{assertValidImport(next);}catch(e){setEditError('Canvi no desat: corregeix els camps indicats.');setEditIssues(e instanceof ImportValidationError?e.report.issues:[]);return false;}
     setEditError('');setEditIssues([]);
     const normalized=syncStudentRegistry(next);

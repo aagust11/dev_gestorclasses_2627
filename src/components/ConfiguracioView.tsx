@@ -1,3 +1,4 @@
+import {inheritSubject} from '../utils/subjectInheritance';
 import {addSubstitution,substitutionSlots} from '../utils/substitutions';
 import BookmarkBar from './BookmarkBar';
 import TimetableSettings from './TimetableSettings';
@@ -275,7 +276,7 @@ export default function ConfiguracioView({
   const handleSaveEditedSubject = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingSubject || !editName) return;
-    const gradingError = !editIsGeneral && validateSubjectGrading(editingSubject);
+    const gradingError = !editIsGeneral && validateSubjectGrading(inheritSubject(state.subjects,{...editingSubject,parentId:editIsParent||editIsGeneral?null:editParentId}));
     if (gradingError) { alert(gradingError); return; }
 
     if(onChangeState({
@@ -742,7 +743,7 @@ export default function ConfiguracioView({
                     )}
                   </div>
 
-                  {!editIsGeneral && <SubjectGradingSettings subject={editingSubject} onChange={setEditingSubject} />}
+                  {!editIsGeneral && <SubjectGradingSettings subject={inheritSubject(state.subjects,{...editingSubject,parentId:editIsParent||editIsGeneral?null:editParentId})} inheritedFrom={!editIsParent&&!editIsGeneral?state.subjects.find(s=>s.id===editParentId)?.name:undefined} onChange={setEditingSubject} />}
                   <div className="md:col-span-2 pt-2">
                     <button
                       type="submit"

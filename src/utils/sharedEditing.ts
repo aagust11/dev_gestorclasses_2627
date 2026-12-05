@@ -1,3 +1,4 @@
+import {inheritEvaluation,withoutInheritedEvaluation} from './subjectInheritance';
 import {AppState} from '../types';
 import {recordKey} from './termRecords';
 
@@ -65,7 +66,7 @@ export function combineSharedState(base:AppState,next:AppState,latest:AppState,r
     if(before&&draft&&((!equal(before.recoveries,activity.recoveries)&&!equal(before.grades,draft.grades))||(!equal(before.recoveries,draft.recoveries)&&!equal(before.grades,activity.grades))))throw new EditConflict(['S’ha registrat una recuperació mentre editaves les notes originals.']);
   }
   // These are projections, not independently editable records.
-  const withoutProjection=(s:AppState)=>{const copy={...s};delete copy.enrolments;return copy;};
-  return mergeEdits(withoutProjection(base),withoutProjection(next),withoutProjection(latest),preferLocal);
+  const withoutProjection=(s:AppState)=>{const copy=withoutInheritedEvaluation(s);delete copy.enrolments;return copy;};
+  return inheritEvaluation(mergeEdits(withoutProjection(base),withoutProjection(next),withoutProjection(latest),preferLocal));
 }
 

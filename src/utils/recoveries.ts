@@ -1,3 +1,4 @@
+import {inheritSubject} from './subjectInheritance';
 import {periodWeighting} from './gradeWeighting';
 import {AppState,CurricularActivity,Subject,StudentCriterionGrade,ActivityRecovery,RecoveryAttempt,RecoverySettings,RecoveryTask,PeriodSnapshot} from '../types';
 import {getActivityScore,getCompSettings,scoreToCompetencial,filterActivitiesForPeriod} from './gradeCalculations';
@@ -60,7 +61,7 @@ export function annulRecovery(state:AppState,activityId:string,id:string,attempt
 export function closeEvaluation(state:AppState,subject:Subject,periodId:string,reason:string):AppState{
  if(closedPeriod(state,subject.id,periodId))throw Error('El període ja està tancat.');
  const methods=['mean','median','mode'] as const;
- const snapshot=clone({id:crypto.randomUUID(),subjectId:subject.id,periodId,action:'close',at:new Date(Math.max(Date.now(),Date.parse(latestPeriodEvent(state,subject.id,periodId)?.at||'1970-01-01')+1)).toISOString(),reason:reason.trim(),subject:{...subject,periodWeighting:{[periodId]:periodWeighting(state,subject,periodId)}},activities:filterActivitiesForPeriod(state.activities||[],subject.id,periodId,state.config.terms),competencies:state.competencies.filter(c=>c.subjectId===subject.id||c.subjectId===subject.parentId),criteria:state.criteria,comments:state.periodComments?.[subject.id]?.[periodId]||{},groupComment:state.groupPeriodComments?.[subject.id]?.[periodId]||'',grades:Object.fromEntries(methods.map(m=>[m,periodGrades(state,subject,periodId,m)])),automatic:Object.fromEntries(methods.map(m=>[m,periodGrades(state,subject,periodId,m,true)]))}) as PeriodSnapshot;
+ const snapshot=clone({id:crypto.randomUUID(),subjectId:subject.id,periodId,action:'close',at:new Date(Math.max(Date.now(),Date.parse(latestPeriodEvent(state,subject.id,periodId)?.at||'1970-01-01')+1)).toISOString(),reason:reason.trim(),subject:{...inheritSubject(state.subjects,subject),periodWeighting:{[periodId]:periodWeighting(state,subject,periodId)}},activities:filterActivitiesForPeriod(state.activities||[],subject.id,periodId,state.config.terms),competencies:state.competencies.filter(c=>c.subjectId===subject.id||c.subjectId===subject.parentId),criteria:state.criteria,comments:state.periodComments?.[subject.id]?.[periodId]||{},groupComment:state.groupPeriodComments?.[subject.id]?.[periodId]||'',grades:Object.fromEntries(methods.map(m=>[m,periodGrades(state,subject,periodId,m)])),automatic:Object.fromEntries(methods.map(m=>[m,periodGrades(state,subject,periodId,m,true)]))}) as PeriodSnapshot;
  return {...state,periodSnapshots:[...(state.periodSnapshots||[]),snapshot]};
 }
 export function reopenEvaluation(state:AppState,subjectId:string,periodId:string,reason:string):AppState{

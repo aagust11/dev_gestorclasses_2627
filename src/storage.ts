@@ -1,3 +1,4 @@
+import {inheritEvaluation} from './utils/subjectInheritance';
 import {assertValidImport,inspectImport,parseImportJson,readImportFile,ImportReport} from './utils/importValidation';
 /**
  * @license
@@ -117,7 +118,7 @@ export function loadStateFromLocalStorage(onReport?:(report:ImportReport)=>void)
 export function normalizeState(loadedState:unknown):AppState {return prepareImportedState(loadedState).state;}
 export function prepareImportedState(loadedState:any):{state:AppState;report:ImportReport}{
   const report=assertValidImport(loadedState);
-  return {state:completeLegacyState(loadedState),report};
+  return {state:inheritEvaluation(completeLegacyState(loadedState)),report};
 }
 function completeLegacyState(loadedState: any): AppState {
   const d = getInitialState();

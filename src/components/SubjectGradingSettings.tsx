@@ -19,10 +19,11 @@ export function validateSubjectGrading(subject: Subject): string | null {
   }
   return null;
 }
-export default function SubjectGradingSettings({subject,onChange}:{subject:Subject;onChange:(s:Subject)=>void}) {
+export default function SubjectGradingSettings({subject,onChange,inheritedFrom}:{subject:Subject;onChange:(s:Subject)=>void;inheritedFrom?:string}) {
   const settings=getCompSettings(subject), items=subject.numericItems || [];
   return <section className="ds-panel space-y-4 md:col-span-2">
-    <RecoverySettingsFields value={recoverySettings(subject)} onChange={recoverySettings=>onChange({...subject,recoverySettings})}/>
+    {inheritedFrom&&<p className="rounded bg-blue-50 p-3 text-sm">Configuració heretada de <strong>{inheritedFrom}</strong>. Modifica el sistema, els valors, els llindars, el límit de CE i els ítems numèrics al grup mare. Els canvis s’apliquen als grups fills; les avaluacions tancades es conserven.</p>}
+    <fieldset disabled={!!inheritedFrom} className="space-y-4">
     <h3 className="font-bold text-lg">Avaluació i càlcul de notes</h3>
     <label className="ds-field">Sistema de l’assignatura<select value={subject.evaluationType || 'competencial'} onChange={e=>onChange({...subject,evaluationType:e.target.value as any})}><option value="competencial">Competencial · escala 0–4</option><option value="numeric">Numèric · escala 0–10</option></select></label>
     <div className="grid md:grid-cols-2 gap-4">
@@ -31,6 +32,8 @@ export default function SubjectGradingSettings({subject,onChange}:{subject:Subje
     </div>
     {subject.evaluationType!=='numeric' && <label className="ds-field max-w-lg">Nombre de CE suspeses que força un NA final<input type="number" min="0" step="1" value={settings.maxFailedCompetencies ?? 0} onChange={e=>onChange({...subject,compSettings:{...settings,maxFailedCompetencies:Number(e.target.value)}})}/><span className="text-sm text-slate-500">S’aplica quan el nombre és igual o superior. 0 desactiva el límit. Les CE sense nota no compten com a suspeses.</span></label>}
     {subject.evaluationType==='numeric' && <div className="space-y-2"><div className="flex justify-between items-center"><h4 className="font-semibold">Ítems · suma {items.reduce((n,i)=>n+i.weight,0)}%</h4><button className="ds-button" type="button" onClick={()=>onChange({...subject,numericItems:[...items,{id:crypto.randomUUID(),code:`I${items.length+1}`,name:'',weight:0}]})}>Afegir ítem</button></div>{items.map((item,index)=><div key={item.id} className="border rounded-lg p-3 space-y-3"><div className="grid grid-cols-[1fr_2fr_1fr_auto] gap-2"><input aria-label={`Codi ítem ${index+1}`} value={item.code} onChange={e=>onChange({...subject,numericItems:items.map(i=>i.id===item.id?{...i,code:e.target.value}:i)})}/><input aria-label={`Nom ítem ${index+1}`} placeholder="Exàmens, pràctiques…" value={item.name} onChange={e=>onChange({...subject,numericItems:items.map(i=>i.id===item.id?{...i,name:e.target.value}:i)})}/><input aria-label={`Pes ítem ${index+1}`} type="number" min="0" max="100" step="0.1" value={item.weight} onChange={e=>onChange({...subject,numericItems:items.map(i=>i.id===item.id?{...i,weight:Number(e.target.value)}:i)})}/><button type="button" className="ds-button text-rose-700" onClick={()=>{if(window.confirm(`Eliminar l’ítem «${item.code} · ${item.name}»? Les activitats que el feien servir quedaran sense aquest ítem i els càlculs poden canviar.`))onChange({...subject,numericItems:items.filter(i=>i.id!==item.id)});}}>Eliminar</button></div><NumericAspectsEditor aspects={item.aspects||[]} onChange={aspects=>onChange({...subject,numericItems:items.map(i=>i.id===item.id?{...i,aspects}:i)})}/></div>)}<p className="text-sm text-slate-500">Els pesos sumen 100% i s’apliquen al trimestre i al curs. Dins de cada ítem, les activitats es ponderen pel seu pes.</p></div>}
+    </fieldset>
+    <RecoverySettingsFields value={recoverySettings(subject)} onChange={recoverySettings=>onChange({...subject,recoverySettings})}/>
   </section>;
 }
 
