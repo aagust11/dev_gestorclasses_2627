@@ -3,9 +3,9 @@ import {activityGradeLabel,activitySummary,getCriterionScore,getAspectScore,getC
 import {sourceCriterionId} from './activityCriteria';
 import {effectiveActivityStatus,recoveryResult} from './recoveryModel';
 import {qualificationStatusFor} from './qualificationStatus';
-import {REPORT_NOTICE} from './reportDocument';
+import {REPORT_NOTICE,ReportDocument,ReportSection} from './reportDocument';
 const number=(n:number|null|undefined)=>n==null?'—':new Intl.NumberFormat('ca',{maximumFractionDigits:2}).format(n);
-export type ActivityPdfInput={subject:Subject;activities:CurricularActivity[];criteria:EvalCriterion[];periodName:string;teacher?:{fullName:string;email:string};comments?:Record<string,string>;locked?:boolean};
+export type ActivityPdfInput={subject:Subject;activities:CurricularActivity[];criteria:EvalCriterion[];periodName:string;teacher?:{fullName:string;email:string};comments?:Record<string,string>;locked?:boolean;groupReport?:ReportDocument;studentSections?:Record<string,ReportSection[]>};
 
 export function studentActivityRows(input:ActivityPdfInput,activity:CurricularActivity,studentId:string){
  const g=activity.grades?.[studentId],status=effectiveActivityStatus(activity,studentId);
@@ -41,19 +41,33 @@ export async function buildActivityStudentsPdf(input:ActivityPdfInput){
   pdf.setFontSize(size);pdf.setTextColor(25,40,60);
   for(const line of pdf.splitTextToSize(text||' ',174)){if(y>266)newPage();pdf.text(line,18,y);y+=size*.45+1;}y+=3;
  };
+ const sections=(items:ReportSection[])=>{for(const section of items){
+  if(y>230)newPage();paragraph(section.title,12);
+  autoTable(pdf,{startY:y,margin:{left:18,right:18,top:20,bottom:27},head:[section.headers],body:section.rows.length?section.rows:[section.headers.map((_,i)=>i?'':'Sense registres')],styles:{font:'AulaReport',fontSize:8,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[40,67,100]},alternateRowStyles:{fillColor:[243,246,250]},rowPageBreak:'avoid'});
+  y=(pdf as any).lastAutoTable.finalY+8;
+ }};
+ if(input.groupReport){
+  paragraph(input.groupReport.title,17);
+  paragraph(`Data: ${new Date().toLocaleDateString('ca-ES')}`,9);
+  if(input.teacher)paragraph(`Docent: ${input.teacher.fullName} · ${input.teacher.email}`,9);
+  input.groupReport.intro.filter(Boolean).forEach(t=>paragraph(t,9));
+  sections(input.groupReport.sections);
+  for(let page=1;page<=pdf.getNumberOfPages();page++)owners.set(page,'Resum del grup · '+input.subject.name);
+ }
  const students=[...input.subject.students].sort((a,b)=>a.name.localeCompare(b.name,'ca',{numeric:true,sensitivity:'base'}));
  if(!students.length)throw Error('No hi ha alumnes per exportar.');
  const activities=[...input.activities].sort((a,b)=>a.endDate.localeCompare(b.endDate)||a.code.localeCompare(b.code,'ca',{numeric:true}));
  for(const [index,student]of students.entries()){
-  if(index){if(pdf.getNumberOfPages()%2===1){newPage();blankPages.push(pdf.getNumberOfPages());}newPage();}
+  if(index||input.groupReport){if(pdf.getNumberOfPages()%2===1){newPage();blankPages.push(pdf.getNumberOfPages());}newPage();}
   const start=pdf.getNumberOfPages();starts.push({id:student.id,page:start});
   paragraph(student.name,17);paragraph(`${input.subject.name} · ${input.periodName}`,12);
-  paragraph(`Notes de les activitats · ${new Date().toLocaleDateString('ca-ES')}${input.locked?' · Avaluació tancada':''}`,9);
+  paragraph(`${input.groupReport?'Informe individual':'Notes de les activitats'} · ${new Date().toLocaleDateString('ca-ES')}${input.locked?' · Avaluació tancada':''}`,9);
   if(input.teacher)paragraph(`Docent: ${input.teacher.fullName} · ${input.teacher.email}`,9);
   const summary=activitySummary(activities,student.id,input.subject);
   paragraph(`NP: ${summary.np} / ${summary.evaluated} activitats avaluades · Fet: ${summary.done} · No fet: ${summary.notDone}`,9);
   paragraph('Les notes provisionals es mostren, però no computen en els càlculs ni com a corregides. Exempt: no computa. NP: compta com a zero quan és definitiu.',8);
   if(input.comments?.[student.id])paragraph('Comentari del període: '+input.comments[student.id],10);
+  sections(input.studentSections?.[student.id]||[]);
   if(!activities.length)paragraph('No hi ha activitats en aquest període.');
   for(const activity of activities){
    if(y>225)newPage();
@@ -95,6 +109,6 @@ export async function buildActivityStudentsPdf(input:ActivityPdfInput){
 export async function downloadActivityStudentsPdf(input:ActivityPdfInput){
  const {blob}=await buildActivityStudentsPdf(input);
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
- a.download=(`Notes_activitats_${input.subject.name}_${input.periodName}`).replace(/[^\p{L}\p{N}_-]+/gu,'_')+'.pdf';
+ a.download=(`${input.groupReport?'Informe_classe':'Notes_activitats'}_${input.subject.name}_${input.periodName}`).replace(/[^\p{L}\p{N}_-]+/gu,'_')+'.pdf';
  a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
