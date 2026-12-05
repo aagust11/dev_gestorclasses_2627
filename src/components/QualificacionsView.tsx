@@ -1,3 +1,4 @@
+import {clearPeriodGrades} from '../utils/failedCEExceptions';
 import {classDossierInput} from '../utils/classDossier';
 import {useEvaluationPeriod} from './useEvaluationPeriod';
 import ChooseEvaluationPeriod from './ChooseEvaluationPeriod';
@@ -86,7 +87,7 @@ export default function QualificacionsView({state,onChangeState}:{state:AppState
     Object.values(next).forEach(st=>{const c=cell(st,col);if(c)c.isManual=false;});
     save(calculate(method,next));
   };
-  const clear=()=>{if(locked)return;if(window.confirm(`Esborrar les notes calculades i manuals de ${periodName}, en les tres vistes? Les notes originals de les activitats es conserven.`))onChangeState({...state,termGradesRecords:[...(state.termGradesRecords||[]).filter(r=>!(r.subjectId===subject.id&&r.periodId===periodId)),...METHODS.map(m=>({id:recordId(m),subjectId:subject.id,periodId,calculationMode:m,students:{},cleared:true}))]});};
+  const clear=()=>{if(locked)return;if(window.confirm(`Esborrar les notes calculades i manuals de ${periodName}, en les tres vistes? També s’eliminaran les excepcions individuals al límit de CE suspeses i es tornarà a aplicar la regla configurada a l’assignatura. Les notes originals de les activitats es conserven.`))onChangeState(clearPeriodGrades(state,subject.id,periodId));};
   const exportSummary=()=>{
     const enriched=Object.fromEntries(Object.entries(data).map(([id,g])=>[id,{...g,metrics:{mean:all.mean[id]?.finalGrade.score,median:all.median[id]?.finalGrade.score,mode:all.mode[id]?.finalGrade.score}}]));
     exportTermGradesToExcel(subject,`${periodName} · ${METHOD_NAMES[method]}`,criteria,competencies,enriched,comments,activities);

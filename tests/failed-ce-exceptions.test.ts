@@ -4,7 +4,7 @@ import {getInitialState} from '../src/initialState';
 import {AppState,Subject} from '../src/types';
 import {DEFAULT_COMP_SETTINGS} from '../src/utils/gradeCalculations';
 import {periodGrades} from '../src/utils/gradeSelectors';
-import {setFailedCEException} from '../src/utils/failedCEExceptions';
+import {setFailedCEException,clearPeriodGrades} from '../src/utils/failedCEExceptions';
 import {normalizeState} from '../src/storage';
 import {inspectImport} from '../src/utils/importValidation';
 import {closeEvaluation} from '../src/utils/recoveries';
@@ -49,4 +49,22 @@ test('exception restores automatic final while preserving manual competencies an
  assert.throws(()=>setFailedCEException(closed,'s','t1','u',false),/reobrir/);
  const changed={...closed,failedCEExceptions:{s:{t1:{u:false}}}};
  assert.deepEqual(periodGrades(changed,subject,'t1','mean'),periodGrades(closed,subject,'t1','mean'));
+});
+
+test('clearing period restores failure rule for every pupil and method, scoped to that class and period',()=>{
+ const s=fixture(),subject=s.subjects[0];
+ const waived=setFailedCEException(setFailedCEException(s,'s','t1','u',true),'s','t1','v',true);
+ waived.failedCEExceptions!.s.t2={u:true};waived.failedCEExceptions!.other={t1:{u:true}};
+ const cleared=clearPeriodGrades(waived,'s','t1');
+ assert.equal(cleared.failedCEExceptions!.s.t1,undefined);
+ assert.deepEqual(cleared.failedCEExceptions!.s.t2,{u:true});assert.deepEqual(cleared.failedCEExceptions!.other,{t1:{u:true}});
+ assert.strictEqual(cleared.activities,waived.activities);
+ for(const m of ['mean','median','mode'] as const){
+  assert.deepEqual(periodGrades(cleared,subject,'t1',m),{});
+  assert.equal(periodGrades(cleared,subject,'t1',m,true).u.finalGrade.autoFailed,true);
+  const recalculated={...cleared,termGradesRecords:cleared.termGradesRecords!.filter(r=>r.periodId!=='t1')};
+  for(const id of ['u','v'])assert.equal(periodGrades(recalculated,subject,'t1',m)[id].finalGrade.qual,'NA');
+ }
+ assert.equal(waived.failedCEExceptions!.s.t1.u,true);
+ assert.throws(()=>clearPeriodGrades(closeEvaluation(waived,subject,'t1','Tancat'),'s','t1'),/reobrir/);
 });
