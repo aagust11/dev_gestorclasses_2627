@@ -2,7 +2,9 @@ import {periodWeighting,equalWeighting} from '../utils/gradeWeighting';
 import GradeWeightDetails from './GradeWeightDetails';
 import RecoveryHistory from './RecoveryHistory';
 import {closedPeriod,periodCommentsFor,effectiveActivityStatus} from '../utils/recoveryModel';
-import React from 'react';
+import React,{useState,useEffect} from 'react';
+import {ChevronLeft,ChevronRight} from 'lucide-react';
+import ActivityGradePage from './ActivityGradePage';
 import {AppState,Subject,Student,CalculationMode,CurricularActivity} from '../types';
 import DetailPage from './DetailPage';
 import StudentName from './StudentName';
@@ -21,10 +23,12 @@ const names={mean:'Mitjana',median:'Mediana',mode:'Moda'};
 const order=new Intl.Collator('ca',{numeric:true,sensitivity:'base'});
 const fmt=(n:number|null|undefined)=>n==null?'—':n.toFixed(2);
 
-export default function StudentQualificationPage({state,subject,student,students,activities,periodId,method,onPeriod,onMethod,onStudent,onBack,onComment,onEdit,onActivity}:{
- state:AppState;subject:Subject;student:Student;students:Student[];activities:CurricularActivity[];periodId:string;method:CalculationMode;
+export default function StudentQualificationPage({state,subject,student,students,activities,periodId,method,onPeriod,onMethod,onStudent,onBack,onComment,onEdit,onActivity,onChange}:{
+ onChange:(s:AppState)=>void;state:AppState;subject:Subject;student:Student;students:Student[];activities:CurricularActivity[];periodId:string;method:CalculationMode;
  onPeriod:(id:string)=>void;onMethod:(m:CalculationMode)=>void;onStudent:(id:string)=>void;onBack:()=>void;onComment:(id:string,text:string)=>void;onEdit:(column:QualificationColumn)=>void;onActivity:(id:string)=>void;
 }){
+ const [editingActivity,setEditingActivity]=useState<string|null>(null);
+ useEffect(()=>setEditingActivity(null),[student.id,subject.id,periodId]);
  const locked=closedPeriod(state,subject.id,periodId);
  const index=students.findIndex(s=>s.id===student.id),numeric=subject.evaluationType==='numeric',settings=getCompSettings(subject);
  const term=state.config.terms.find(t=>t.id===periodId),periodName=periodId==='annual'?'Curs complet':term?.name||'';
@@ -39,7 +43,7 @@ export default function StudentQualificationPage({state,subject,student,students
   <button className="ds-button ds-primary" disabled={index>=students.length-1} onClick={()=>onStudent(students[index+1].id)}>Següent →</button>
  </>}>
   <div className="ds-panel flex flex-wrap gap-3 items-end">
-   <label className="ds-field flex-1">Alumne/a<select value={student.id} onChange={e=>onStudent(e.target.value)}>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+   <div className="ds-field flex-1"><div className="flex items-center gap-2"><label htmlFor="qualification-student">Alumne/a</label><button type="button" className="ds-button !p-1" aria-label="Alumne anterior" title="Alumne anterior" disabled={index<=0} onClick={()=>onStudent(students[index-1].id)}><ChevronLeft size={16}/></button><button type="button" className="ds-button !p-1" aria-label="Alumne següent" title="Alumne següent" disabled={index>=students.length-1} onClick={()=>onStudent(students[index+1].id)}><ChevronRight size={16}/></button></div><select id="qualification-student" value={student.id} onChange={e=>onStudent(e.target.value)}>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
    <label className="ds-field">Període<select aria-label="Període" value={periodId} onChange={e=>onPeriod(e.target.value)}>{state.config.terms.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}<option value="annual">Curs complet</option></select></label>
    <label className="ds-field">Mètode<select value={method} onChange={e=>onMethod(e.target.value as CalculationMode)}>{methods.map(m=><option key={m} value={m}>{names[m]}</option>)}</select></label>
   </div>
@@ -59,8 +63,9 @@ export default function StudentQualificationPage({state,subject,student,students
   <section className="space-y-3"><h3 className="font-bold">Activitats del període ({activities.length})</h3>{activities.map(a=>{
    const g={...a.grades?.[student.id],status:effectiveActivityStatus(a,student.id)},label=activityGradeLabel(a,student.id,subject);
    const slots=[...(a.numericAspects||[]).map(x=>({id:x.id,label:x.label,score:getAspectScore(a,student.id,x.id,subject)})),...(a.criteriaIds||[]).map(id=>({id,label:a.criteriaCustomLabels?.[id]||criteria.find(c=>c.id===sourceCriterionId(a,id))?.key||id,score:getCriterionScore(a,student.id,id,subject)}))];
-   return <article key={a.id} className="ds-panel space-y-2"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">{a.code} · {a.title}</h4><p className="text-xs text-slate-500">Lliurament: {a.endDate||'Sense data'} · Pes: {a.weight}</p></div><div className="flex gap-3 items-center">{['Fet','No fet','NP','Exempt'].includes(label.split(' · ')[0])?<><GradeBadge qual={label.split(' · ')[0]}/>{label.endsWith(' · Provisional')&&<small className="text-amber-800 ml-1">Provisional</small>}</>:<strong>{label}</strong>}<RecoveryHistory state={state} activity={a} studentId={student.id}/><button disabled={!!locked} className="ds-button" onClick={()=>onActivity(a.id)}>Qualificar activitat</button></div></div>
-   {a.assessmentType!=='completion'&&<div className="flex flex-wrap gap-3">{slots.map((slot,i)=><div key={`${i}:${slot.id}`} className="bg-slate-50 border rounded px-2 py-1 text-sm"><span className="font-medium mr-2">{slot.label}</span>{g?.status?<GradeBadge qual={g.status==='exempt'?'Exempt':'NP'}/>:<>{fmt(slot.score)} /4 {slot.score!=null&&<GradeBadge qual={scoreToCompetencial(slot.score,settings.thresholds)}/>}</>}</div>)}</div>}
+   return <article key={a.id} className="ds-panel space-y-2"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">{a.code} · {a.title}</h4><p className="text-xs text-slate-500">Lliurament: {a.endDate||'Sense data'} · Pes: {a.weight}</p></div><div className="flex gap-3 items-center"><button type="button" disabled={!!locked} aria-expanded={editingActivity===a.id} aria-label={`Modificar notes de ${a.code}`} className="grade-cell-button" onClick={()=>setEditingActivity(editingActivity===a.id?null:a.id)}>{['Fet','No fet','NP','Exempt'].includes(label.split(' · ')[0])?<><GradeBadge qual={label.split(' · ')[0]}/>{label.endsWith(' · Provisional')&&<small className="text-amber-800 ml-1">Provisional</small>}</>:<strong>{label}</strong>}</button><RecoveryHistory state={state} activity={a} studentId={student.id}/><button disabled={!!locked} className="ds-button" onClick={()=>onActivity(a.id)}>Qualificar activitat</button></div></div>
+   {a.assessmentType!=='completion'&&<div className="flex flex-wrap gap-3">{slots.map((slot,i)=><button type="button" disabled={!!locked} aria-expanded={editingActivity===a.id} aria-label={`Modificar ${slot.label} de ${a.code}`} onClick={()=>setEditingActivity(editingActivity===a.id?null:a.id)} key={`${i}:${slot.id}`} className="bg-slate-50 border rounded px-2 py-1 text-sm hover:bg-blue-50 disabled:cursor-default"><span className="font-medium mr-2">{slot.label}</span>{g?.status?<GradeBadge qual={g.status==='exempt'?'Exempt':'NP'}/>:<>{fmt(slot.score)} /4 {slot.score!=null&&<GradeBadge qual={scoreToCompetencial(slot.score,settings.thresholds)}/>}</>}</button>)}</div>}
+   {!locked&&editingActivity===a.id&&<ActivityGradePage key={`${student.id}:${a.id}`} state={state} activity={a} subject={subject} studentId={student.id} onChange={onChange} onBack={()=>setEditingActivity(null)}/>}
    <p className="text-sm whitespace-pre-wrap"><strong>Comentari de l’alumne: </strong>{g?.comment||'—'}</p>
    {a.gradingComment&&<p className="text-sm whitespace-pre-wrap text-slate-600"><strong>Comentari general: </strong>{a.gradingComment}</p>}
   </article>;

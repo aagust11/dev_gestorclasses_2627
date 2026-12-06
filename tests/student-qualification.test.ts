@@ -19,7 +19,7 @@ function fixture(){
  return {state,subject};
 }
 function render(state:AppState,subject:Subject,periodId:string,studentId='u'){
- return renderToStaticMarkup(React.createElement(StudentQualificationPage,{state,subject,student:subject.students.find(s=>s.id===studentId)!,students:subject.students,activities:filterActivitiesForPeriod(state.activities!,subject.id,periodId,state.config.terms),periodId,method:'mean',onPeriod:()=>{},onMethod:()=>{},onStudent:()=>{},onBack:()=>{},onComment:()=>{},onEdit:()=>{},onActivity:()=>{}}));
+ return renderToStaticMarkup(React.createElement(StudentQualificationPage,{state,subject,student:subject.students.find(s=>s.id===studentId)!,students:subject.students,activities:filterActivitiesForPeriod(state.activities!,subject.id,periodId,state.config.terms),periodId,method:'mean',onPeriod:()=>{},onMethod:()=>{},onStudent:()=>{},onBack:()=>{},onComment:()=>{},onEdit:()=>{},onChange:()=>{},onActivity:()=>{}}));
 }
 test('Individual review includes preassessment once, shared period and activity comments, manual and calculated totals',()=>{
  const {state,subject}=fixture();const html=render(state,subject,'t1');
@@ -36,4 +36,17 @@ test('Review preserves NP, exemption, pending results and cleared period semanti
  const html=render(state,subject,'t1');assert.match(html,/NP/);assert.match(html,/Exempt/);
  state.termGradesRecords![0].cleared=true;state.termGradesRecords![0].students={};assert.match(render(state,subject,'t1'),/Notes esborrades/);
  const empty=render(state,subject,'t1','v');assert.doesNotMatch(empty,/>Comentari compartit<|Observació individual/);
+});
+
+test('Inline activity editor only exposes the selected pupil and keeps whole-class actions out',async()=>{
+ const {default:ActivityGradePage}=await import('../src/components/ActivityGradePage');
+ const {state,subject}=fixture();
+ const html=renderToStaticMarkup(React.createElement(ActivityGradePage,{state,subject,activity:state.activities![0],studentId:'u',onChange:()=>{},onBack:()=>{}}));
+ assert.match(html,/Alumne A/);assert.doesNotMatch(html,/Alumne B/);
+ assert.match(html,/Alumne A: CA1/);assert.match(html,/Comentari Alumne A/);
+ assert.match(html,/Tancar edició/);assert.match(html,/Qualificació provisional de Alumne A/);
+ assert.doesNotMatch(html,/Tota l’activitat|Esborrar notes|Política de recuperacions d’aquesta activitat|Exportar Excel/);
+ const review=render(state,subject,'t1');
+ assert.match(review,/aria-label="Alumne anterior"/);assert.match(review,/aria-label="Alumne següent"/);
+ assert.match(review,/aria-label="Modificar notes de ACT_PRE"/);assert.match(review,/aria-label="Modificar CA1 de ACT_PRE"/);
 });
