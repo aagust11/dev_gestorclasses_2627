@@ -262,6 +262,11 @@ function baseActivityGradeLabel(activity:CurricularActivity,studentId:string,sub
  const score=getActivityScore(activity,studentId,subject);return score===null?'Pendent':(score*(subject.evaluationType==='numeric'?2.5:1)).toFixed(2)+' · '+scoreToCompetencial(score,getCompSettings(subject).thresholds)+(hasRecovery(activity,studentId)?' · R':'');
 }
 
+// A qualitative override never changes the numerical evidence used by calculations.
+function manualLevel(g:{isManual?:boolean;isQualManual?:boolean;qual?:string}|undefined):string|undefined {
+  return g?.isManual&&g.isQualManual&&['NA','AS','AN','AE'].includes(g.qual||'')?g.qual:undefined;
+}
+
 function computeCompetencial(subject: Subject, activities: CurricularActivity[], competencies: Competency[], criteria: EvalCriterion[], existing: Record<string,TermStudentGrades> | undefined, mode: CalculationMode, failedCEExceptions:ReadonlySet<string>=new Set(),weighting:GradeWeighting=equalWeighting) {
   const result: Record<string,TermStudentGrades>={}, settings=getCompSettings(subject);
   const asGrade=(score: number) => ({score,qual: scoreToCompetencial(score, settings.thresholds)});
@@ -293,7 +298,7 @@ function computeCompetencial(subject: Subject, activities: CurricularActivity[],
     // An explicit final score overrides the automatic failed-competency rule.
     const autoFailed=!manual && !failedCEExceptions.has(st.id) && !!settings.maxFailedCompetencies && failed>=settings.maxFailedCompetencies;
     const finalScore=manual ? old.finalGrade.score : score;
-    result[st.id]={criteria:ca,competencies:ce,finalGrade:{score:finalScore,qual:finalScore === null ? '' : autoFailed ? 'NA' : scoreToCompetencial(finalScore,settings.thresholds),isManual:manual,failedCECount:failed,autoFailed}};
+    result[st.id]={criteria:ca,competencies:ce,finalGrade:{score:finalScore,qual:finalScore === null ? '' : (manual?manualLevel(old?.finalGrade):undefined) ?? (autoFailed ? 'NA' : scoreToCompetencial(finalScore,settings.thresholds)),...(manual&&manualLevel(old?.finalGrade)?{isQualManual:true}:{}),isManual:manual,failedCECount:failed,autoFailed}};
   }
   return result;
 }
@@ -318,7 +323,7 @@ function computeNumeric(subject: Subject, activities: CurricularActivity[], exis
     const score=weightedStatistic((subject.numericItems || []).filter(i=>items[i.id]).map(i=>({score:items[i.id].score,weight:i.weight})),mode);
     const manual=old?.finalGrade?.isManual && valid(old.finalGrade.score);
     const final=manual ? old.finalGrade.score : score;
-    result[st.id]={criteria:{},competencies:{},items,finalGrade:{score:final,qual:final === null ? '' : scoreToCompetencial(final/2.5,settings.thresholds),isManual:manual}};
+    result[st.id]={criteria:{},competencies:{},items,finalGrade:{score:final,qual:final === null ? '' : (manual?manualLevel(old?.finalGrade):undefined) ?? scoreToCompetencial(final/2.5,settings.thresholds),...(manual&&manualLevel(old?.finalGrade)?{isQualManual:true}:{}),isManual:manual}};
   }
   return result;
 }

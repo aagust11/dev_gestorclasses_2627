@@ -239,6 +239,7 @@ export interface TermStudentGrades {
     score: number;
     qual: string; // 'AE' | 'AN' | 'AS' | 'NA' o nota sobre 10
     isManual?: boolean;
+    isQualManual?: boolean;
     failedCECount?: number;
     autoFailed?: boolean;
   };
