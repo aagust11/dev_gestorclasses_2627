@@ -1,3 +1,7 @@
+// Load PDF dependencies with the app: open tabs must survive Pages deployments.
+import {jsPDF} from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import font from './reportFont';
 import {Subject,CurricularActivity,EvalCriterion,StudentCriterionGrade} from '../types';
 import {activityGradeLabel,activitySummary,getCriterionScore,getAspectScore,getCompSettings,scoreToCompetencial} from './gradeCalculations';
 import {sourceCriterionId} from './activityCriteria';
@@ -32,7 +36,6 @@ export function studentActivityRows(input:ActivityPdfInput,activity:CurricularAc
 
 /** One student's entire block starts on an odd physical PDF page; spacer pages stay empty. */
 export async function buildActivityStudentsPdf(input:ActivityPdfInput){
- const [{jsPDF},{default:autoTable},{default:font}]=await Promise.all([import('jspdf'),import('jspdf-autotable'),import('./reportFont')]);
  const pdf=new jsPDF();pdf.addFileToVFS('AulaReport.ttf',font);pdf.addFont('AulaReport.ttf','AulaReport','normal');pdf.addFont('AulaReport.ttf','AulaReport','bold');pdf.setFont('AulaReport');
  const starts:{id:string;page:number}[]=[],blankPages:number[]=[],owners=new Map<number,string>();
  let y=20;

@@ -1,3 +1,7 @@
+// Load PDF dependencies with the app: open tabs must survive Pages deployments.
+import {jsPDF} from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import font from './reportFont';
 export const REPORT_NOTICE='Document informatiu de seguiment docent. No constitueix un butlletí oficial de qualificacions ni una certificació del centre.';
 export type ReportSection={title:string;headers:string[];rows:string[][]};
 export type ReportDocument={title:string;filename:string;teacher?:{fullName:string;email:string};intro:string[];sections:ReportSection[]};
@@ -15,8 +19,6 @@ export async function buildReportWord(report:ReportDocument){
   return Packer.toBlob(new Document({styles:{default:{document:{run:{font:'Calibri',size:20}}}},sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1440,bottom:1440,left:1440,right:1440,footer:650}}},footers:{default:new Footer({children:[new Paragraph({children:[new TextRun({text:REPORT_NOTICE,color:'777777',size:15})]})]})},children}]}));
 }
 export async function buildReportPdf(report:ReportDocument){
-  const [{jsPDF},{default:autoTable}]=await Promise.all([import('jspdf'),import('jspdf-autotable')]);
-  const {default:font}=await import('./reportFont');
   const pdf=new jsPDF();pdf.addFileToVFS('AulaReport.ttf',font);pdf.addFont('AulaReport.ttf','AulaReport','normal');pdf.addFont('AulaReport.ttf','AulaReport','bold');pdf.setFont('AulaReport');let y=18;
   const paragraph=(text:string,size=10)=>{pdf.setFontSize(size);for(const line of pdf.splitTextToSize(text||' ',174)){if(y>269){pdf.addPage();y=18;}pdf.text(line,18,y);y+=size*.45+1;}y+=3;};
   paragraph(report.title,17);paragraph(`Data: ${new Date().toLocaleDateString('ca-ES')}`);
