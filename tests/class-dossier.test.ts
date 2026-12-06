@@ -30,3 +30,21 @@ test('group summary and multi-page students have isolated odd-page starts',async
  await writeFile('/tmp/aula-class-dossier.pdf',new Uint8Array(await result.blob.arrayBuffer()));
  await writeFile('/tmp/aula-class-dossier-pages.json',JSON.stringify({starts:result.starts,blankPages:result.blankPages,pages:result.pages}));
 });
+
+test('dossier shows all computed methods, evaluated criteria only, and keeps final summary separate',()=>{
+ const s=fixture();
+ s.competencies=[{id:'ce',subjectId:'s',key:'CE1',description:'Avaluada'},{id:'empty',subjectId:'s',key:'CE2',description:'No avaluada'}];
+ s.criteria=[{id:'ca',competencyId:'ce',key:'CA1',description:'Avaluat'},{id:'ca2',competencyId:'ce',key:'CA2',description:'Sense nota'}];
+ s.activities=[{id:'x',subjectId:'s',code:'X',title:'Prova',description:'',resources:[],status:'auto',termId:'t',startDate:'2026-09-01',endDate:'2026-10-01',weight:1,criteriaIds:['ca'],criteriaMaxScores:{ca:4},grades:{a:{criteriaGrades:{ca:{rawScore:3}}}}}];
+ s.termGradesRecords=(['median','mode'] as const).map(m=>({id:`s_t_${m}`,subjectId:'s',periodId:'t',calculationMode:m,students:{},cleared:true}));
+ const input=classDossierInput(s,s.subjects[0],'t','mean');
+ const final=input.studentFinalSections!.a[0];assert.deepEqual(final.rows.map(r=>r[1]),['3.00 AN','3.00 AN','3.00 AN']);
+ assert.ok(final.rows[1][2].includes('Calculada'));assert.ok(final.rows[2][2].includes('Calculada'));
+ assert.equal(input.studentSections!.a.find(s=>s.title.startsWith('Competències'))!.rows.length,1);
+ assert.equal(input.studentSections!.a.find(s=>s.title.startsWith('Criteris'))!.rows.length,1);
+ assert.ok(!input.studentSections!.b.some(s=>s.title.startsWith('Competències')));
+ assert.ok(!input.studentSections!.a.some(s=>s.title.startsWith('Qualificació')));
+ const locked=closeEvaluation(s,s.subjects[0],'t','Tancat');
+ locked.activities=[];
+ assert.equal(classDossierInput(locked,s.subjects[0],'t','mean').studentFinalSections!.a[0].rows[1][1],'3.00 AN');
+});

@@ -9,7 +9,7 @@ import {effectiveActivityStatus,recoveryResult} from './recoveryModel';
 import {qualificationStatusFor} from './qualificationStatus';
 import {REPORT_NOTICE,ReportDocument,ReportSection} from './reportDocument';
 const number=(n:number|null|undefined)=>n==null?'—':new Intl.NumberFormat('ca',{maximumFractionDigits:2}).format(n);
-export type ActivityPdfInput={subject:Subject;activities:CurricularActivity[];criteria:EvalCriterion[];periodName:string;teacher?:{fullName:string;email:string};comments?:Record<string,string>;locked?:boolean;groupReport?:ReportDocument;studentSections?:Record<string,ReportSection[]>};
+export type ActivityPdfInput={subject:Subject;activities:CurricularActivity[];criteria:EvalCriterion[];periodName:string;teacher?:{fullName:string;email:string};comments?:Record<string,string>;locked?:boolean;groupReport?:ReportDocument;studentFinalSections?:Record<string,ReportSection[]>;studentSections?:Record<string,ReportSection[]>};
 
 export function studentActivityRows(input:ActivityPdfInput,activity:CurricularActivity,studentId:string){
  const g=activity.grades?.[studentId],status=effectiveActivityStatus(activity,studentId);
@@ -69,7 +69,7 @@ export async function buildActivityStudentsPdf(input:ActivityPdfInput){
   const summary=activitySummary(activities,student.id,input.subject);
   paragraph(`NP: ${summary.np} / ${summary.evaluated} activitats avaluades · Fet: ${summary.done} · No fet: ${summary.notDone}`,9);
   paragraph('Les notes provisionals es mostren, però no computen en els càlculs ni com a corregides. Exempt: no computa. NP: compta com a zero quan és definitiu.',8);
-  if(input.comments?.[student.id])paragraph('Comentari del període: '+input.comments[student.id],10);
+  if(!input.studentFinalSections&&input.comments?.[student.id])paragraph('Comentari del període: '+input.comments[student.id],10);
   sections(input.studentSections?.[student.id]||[]);
   if(!activities.length)paragraph('No hi ha activitats en aquest període.');
   for(const activity of activities){
@@ -96,6 +96,10 @@ export async function buildActivityStudentsPdf(input:ActivityPdfInput){
     }
    }
    y+=3;
+  }
+  if(input.studentFinalSections){
+   sections(input.studentFinalSections[student.id]||[]);
+   if(input.comments?.[student.id])paragraph('Comentari del període: '+input.comments[student.id],10);
   }
   for(let page=start;page<=pdf.getNumberOfPages();page++)owners.set(page,student.name);
  }

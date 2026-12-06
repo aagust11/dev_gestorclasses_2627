@@ -16,18 +16,25 @@ export function classDossierInput(state:AppState,live:Subject,periodId:string,me
  const criteria=(snapshot?.criteria||state.criteria).filter(c=>competencies.some(ce=>ce.id===c.competencyId)).sort((a,b)=>a.key.localeCompare(b.key,'ca',{numeric:true}));
  const grades=Object.fromEntries(reportMethods.map(m=>[m,periodGrades(state,subject,periodId,m)]));
  const auto=Object.fromEntries(reportMethods.map(m=>[m,periodGrades(state,subject,periodId,m,true)]));
+ const finalSections:Record<string,ReportSection[]>={};
  const attendance=subjectAttendance(state,subject,periodId);
  const studentSections=Object.fromEntries(subject.students.map(st=>{
-  const sections:ReportSection[]=[{title:`Qualificació del període · escala /${subject.evaluationType==='numeric'?10:4}`,headers:['Mètode','Nota final','Observacions'],rows:reportMethods.map(m=>[reportMethodNames[m],comparedGradeText(grades[m][st.id]?.finalGrade,auto[m][st.id]?.finalGrade),grades[m][st.id]?.finalGrade.autoFailed?`NA pel límit de CE suspeses (${grades[m][st.id].finalGrade.failedCECount})`:''])}];
-  if(subject.evaluationType==='numeric'&&subject.numericItems?.length)sections.push({title:'Ítems numèrics · escala /10',headers:['Ítem','Pes',...reportMethods.map(m=>reportMethodNames[m])],rows:subject.numericItems.map(item=>[item.code+' · '+item.name,item.weight+'%',...reportMethods.map(m=>comparedGradeText(grades[m][st.id]?.items?.[item.id],auto[m][st.id]?.items?.[item.id]))])});
-  if(competencies.length)sections.push({title:'Competències · escala /4',headers:['Competència',...reportMethods.map(m=>reportMethodNames[m])],rows:competencies.map(c=>[c.key+' · '+c.description,...reportMethods.map(m=>comparedGradeText(grades[m][st.id]?.competencies?.[c.id],auto[m][st.id]?.competencies?.[c.id]))])});
-  if(criteria.length)sections.push({title:'Criteris d’avaluació · escala /4',headers:['Criteri',...reportMethods.map(m=>reportMethodNames[m])],rows:criteria.map(c=>[c.key+' · '+c.description,...reportMethods.map(m=>comparedGradeText(grades[m][st.id]?.criteria?.[c.id],auto[m][st.id]?.criteria?.[c.id]))])});
+  const resolved=Object.fromEntries(reportMethods.map(m=>[m,grades[m]?.[st.id]||auto[m]?.[st.id]]));
+  const calculatedOnly=(m:CalculationMode)=>!grades[m]?.[st.id]&&!!resolved[m];
+  finalSections[st.id]=[{title:`Qualificació del període · escala /${subject.evaluationType==='numeric'?10:4}`,headers:['Mètode','Nota final','Observacions'],rows:reportMethods.map(m=>[reportMethodNames[m],comparedGradeText(resolved[m]?.finalGrade,auto[m]?.[st.id]?.finalGrade),[calculatedOnly(m)?(snapshot?'Càlcul conservat en tancar l’avaluació; sense nota consolidada':'Calculada des de les activitats; notes del resum esborrades'):'',resolved[m]?.finalGrade.autoFailed?`NA pel límit de CE suspeses (${resolved[m].finalGrade.failedCECount})`:''].filter(Boolean).join(' · ')])}];
+  const sections:ReportSection[]=[];
+  const evaluatedCE=competencies.filter(c=>reportMethods.some(m=>Number.isFinite(resolved[m]?.competencies?.[c.id]?.score)));
+  const evaluatedCA=criteria.filter(c=>reportMethods.some(m=>Number.isFinite(resolved[m]?.criteria?.[c.id]?.score)));
+  if(reportMethods.some(calculatedOnly))sections.push({title:'Origen dels càlculs',headers:['Informació'],rows:[['Els mètodes sense resum es mostren amb el càlcul automàtic disponible. En avaluacions tancades es fa servir el càlcul conservat al tancament. Exportar no restaura ni modifica les notes desades.']]});
+  if(subject.evaluationType==='numeric'&&subject.numericItems?.length)sections.push({title:'Ítems numèrics · escala /10',headers:['Ítem','Pes',...reportMethods.map(m=>reportMethodNames[m])],rows:subject.numericItems.map(item=>[item.code+' · '+item.name,item.weight+'%',...reportMethods.map(m=>comparedGradeText(resolved[m]?.items?.[item.id],auto[m][st.id]?.items?.[item.id]))])});
+  if(evaluatedCE.length)sections.push({title:'Competències · escala /4',headers:['Competència',...reportMethods.map(m=>reportMethodNames[m])],rows:evaluatedCE.map(c=>[c.key+' · '+c.description,...reportMethods.map(m=>comparedGradeText(resolved[m]?.competencies?.[c.id],auto[m][st.id]?.competencies?.[c.id]))])});
+  if(evaluatedCA.length)sections.push({title:'Criteris d’avaluació · escala /4',headers:['Criteri',...reportMethods.map(m=>reportMethodNames[m])],rows:evaluatedCA.map(c=>[c.key+' · '+c.description,...reportMethods.map(m=>comparedGradeText(resolved[m]?.criteria?.[c.id],auto[m][st.id]?.criteria?.[c.id]))])});
   const a=attendance[st.id];sections.push({title:'Assistència del període',headers:['Sessions previstes','Amb registre','Faltes','Retards','Sense registre'],rows:[[a?.total,a?.recorded,a?.absent,a?.late,a?.pending].map(n=>String(n??0))]});
   return [st.id,sections];
  }));
  const group=buildClassReport(state,subject,periodId,method);
  group.sections[2].rows.sort((a,b)=>a[0].localeCompare(b[0],'ca',{numeric:true,sensitivity:'base'}));
  const groupComment=snapshot?.groupComment??state.groupPeriodComments?.[subject.id]?.[periodId];
- return {subject,periodName,criteria,teacher:state.config.teacherProfile,locked:!!snapshot,comments:periodCommentsFor(state,subject.id,periodId),activities:snapshot?.activities||filterActivitiesForPeriod(state.activities||[],subject.id,periodId,state.config.terms),studentSections,
+ return {subject,periodName,criteria,teacher:state.config.teacherProfile,locked:!!snapshot,comments:periodCommentsFor(state,subject.id,periodId),activities:snapshot?.activities||filterActivitiesForPeriod(state.activities||[],subject.id,periodId,state.config.terms),studentSections,studentFinalSections:finalSections,
   groupReport:{...group,intro:[...group.intro,...(groupComment?['Comentari del grup: '+groupComment]:[]),'Cada informe individual comença en una pàgina imparella. Imprimeix a doble cara, amb gir pel costat llarg i sense eliminar les pàgines en blanc.'],sections:group.sections.slice(0,3)}};
 }
