@@ -1,3 +1,4 @@
+import ActivityGradeSummary from './ActivityGradeSummary';
 import {preservesRecoveryEvidence} from '../utils/recoveryModel';
 import RecoveryTasksPage from './RecoveryTasksPage';
 import NumericAspectsEditor from './NumericAspectsEditor';
@@ -1139,7 +1140,7 @@ const addDaysToDateStr = (dateStr: string, days: number): string => {
                             </button>
                           </div>
                         </div>
-
+                        <ActivityGradeSummary activity={act} subject={{...activeSubject,students:activeStudents}} criteria={state.criteria}/>
                       </div>
                     );
                     });

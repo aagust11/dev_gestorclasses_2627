@@ -1,3 +1,4 @@
+import ActivityGradeSummary from './ActivityGradeSummary';
 import QualificationStatusToggle from './QualificationStatusToggle';
 import {qualificationStatusFor,setActivityQualificationStatus,setStudentQualificationStatus} from '../utils/qualificationStatus';
 import RecoveryEditor from './RecoveryEditor';
@@ -41,6 +42,7 @@ export default function ActivityGradePage({state,activity,subject,onChange,onBac
  if(recoverStudent)return <RecoveryEditor state={state} activity={activity} studentId={recoverStudent} onChange={onChange} onBack={()=>setRecoverStudent(null)}/>;
  const Container=studentId?EmbeddedGrade:DetailPage;
  return <Container title={`Avaluar · ${activity.code}`} subtitle={`${activity.title} · ${subject.name}`} onBack={onBack} actions={<><span className="text-sm text-slate-500 self-center">Desat automàtic</span><button className="ds-button" onClick={()=>exportActivitiesToExcel(subject,[activity],state.criteria,subject.students)}>Exportar Excel</button><button className="ds-button text-rose-700" onClick={clear}>Esborrar notes</button></>}>
+  {!studentId&&<ActivityGradeSummary activity={activity} subject={subject} criteria={state.criteria}/>}
   {!studentId&&<><details className="ds-panel"><summary className="cursor-pointer font-semibold">Política de recuperacions d’aquesta activitat</summary><label className="flex gap-2 my-2"><input type="checkbox" checked={!!activity.recoverySettings} onChange={e=>onChange({...state,activities:state.activities!.map(a=>a.id===activity.id?{...a,recoverySettings:e.target.checked?recoverySettings(subject):undefined}:a)})}/>Configuració pròpia (si no, s’aplica la de l’assignatura)</label>{activity.recoverySettings&&<RecoverySettingsFields value={recoverySettings(subject,activity)} onChange={recoverySettings=>onChange({...state,activities:state.activities!.map(a=>a.id===activity.id?{...a,recoverySettings}:a)})}/>}</details>
   <div className="ds-panel">
    <label htmlFor="activity-grading-comment" className="block text-sm font-semibold mb-2">Comentari general de l’activitat</label>
